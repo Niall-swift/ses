@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background-color: #ffffff;
+    color: #081b38;
+    overflow-x: clip;
+  }
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+  }
+}
+
+/* Subtle architectural logistics grid on light white canvas */
+.bg-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(30, 107, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 107, 184, 0.055) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.bg-hero-clean {
+  background:
+    radial-gradient(52% 48% at 75% 42%, rgba(90, 165, 230, 0.14) 0%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(38% 36% at 18% 18%, rgba(217, 155, 38, 0.1) 0%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 68%, #ffffff 100%);
+}
+
+/* Custom scrollbar aligned with SeS Navy & Gold */
+::-webkit-scrollbar {
+  width: 9px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e6bb8;
+  border-radius: 9999px;
+  border: 2px solid #f1f5f9;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #d99b26;
+}
