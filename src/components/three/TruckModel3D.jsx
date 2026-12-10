@@ -207,6 +207,7 @@ export function SeSHeroTruck3D({
   speed = 1.2,
   lightsOn = true,
   doorsOpen = false,
+  doorsOpenRef = null,
   position = [0, 0, 0],
   scale = 1,
 }) {
@@ -250,31 +251,35 @@ export function SeSHeroTruck3D({
     []
   );
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
     wheelRefs.current.forEach((wheel) => {
       if (wheel) wheel.rotation.z -= delta * speed * 3.2;
     });
 
     if (bodyBounceRef.current) {
-      const amp = speed > 0.05 ? 0.014 : 0.003;
-      bodyBounceRef.current.position.y = Math.sin(t * 7.2) * amp;
-      bodyBounceRef.current.rotation.z = Math.sin(t * 4.0) * (amp * 0.22);
+      const amp = speed > 0.05 ? 0.012 : 0.0025;
+      bodyBounceRef.current.position.y = Math.sin(t * 6.5) * amp;
+      bodyBounceRef.current.rotation.z = Math.sin(t * 3.8) * (amp * 0.22);
     }
 
-    const targetAngle = doorsOpen ? 2.05 : 0;
+    const isOpen = doorsOpenRef ? doorsOpenRef.current : doorsOpen;
+    const targetAngle = isOpen ? 2.05 : 0;
     if (leftDoorRef.current) {
-      leftDoorRef.current.rotation.y = THREE.MathUtils.lerp(
+      leftDoorRef.current.rotation.y = THREE.MathUtils.damp(
         leftDoorRef.current.rotation.y,
         -targetAngle,
-        Math.min(1, delta * 5.5)
+        7.5,
+        delta
       );
     }
     if (rightDoorRef.current) {
-      rightDoorRef.current.rotation.y = THREE.MathUtils.lerp(
+      rightDoorRef.current.rotation.y = THREE.MathUtils.damp(
         rightDoorRef.current.rotation.y,
         targetAngle,
-        Math.min(1, delta * 5.5)
+        7.5,
+        delta
       );
     }
   });

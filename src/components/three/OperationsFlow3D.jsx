@@ -1,23 +1,29 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows, OrbitControls, RoundedBox } from '@react-three/drei';
+import { OrbitControls, RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { ViewportCanvas } from './CanvasWrapper';
+import { SoftShadowPlane } from './SoftShadowPlane';
 import { MiniDeliveryVan, MiniForklift, MiniSeSTruck, PalletCargo } from './TruckModel3D';
 
 function FlowCameraController({ activeIndex, totalSteps, controlsRef, isUserDraggingRef, scrollProgress }) {
   const { camera } = useThree();
   const targetPos = useRef(new THREE.Vector3(0, 4.5, 8.8));
   const targetLook = useRef(new THREE.Vector3(0, 0.6, 0));
+  const smoothPRef = useRef(0.5);
 
   useEffect(() => {
     isUserDraggingRef.current = false;
   }, [activeIndex, totalSteps, isUserDraggingRef]);
 
-  useFrame((_, delta) => {
+  useFrame((_, rawDelta) => {
     if (isUserDraggingRef.current) return;
 
-    const p = scrollProgress ? scrollProgress.get() : 0.5;
+    const delta = Math.min(rawDelta, 0.05);
+    const targetP = scrollProgress ? scrollProgress.get() : 0.5;
+    smoothPRef.current = THREE.MathUtils.damp(smoothPRef.current, targetP, 6.0, delta);
+    const p = smoothPRef.current;
+
     const spread = totalSteps === 3 ? 3.2 : 1.95;
     const startX = -((totalSteps - 1) * spread) / 2;
     const focusX = activeIndex === null ? (p - 0.5) * 3.5 : startX + activeIndex * spread;
@@ -30,10 +36,15 @@ function FlowCameraController({ activeIndex, totalSteps, controlsRef, isUserDrag
     );
     targetLook.current.set(focusX, 0.65, 0);
 
-    const s = Math.min(1, delta * 3.5);
-    camera.position.lerp(targetPos.current, s);
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.current.x, 5.5, delta);
+    camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.current.y, 5.5, delta);
+    camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.current.z, 5.5, delta);
+
     if (controlsRef.current) {
-      controlsRef.current.target.lerp(targetLook.current, s);
+      const t = controlsRef.current.target;
+      t.x = THREE.MathUtils.damp(t.x, targetLook.current.x, 5.5, delta);
+      t.y = THREE.MathUtils.damp(t.y, targetLook.current.y, 5.5, delta);
+      t.z = THREE.MathUtils.damp(t.z, targetLook.current.z, 5.5, delta);
       controlsRef.current.update();
     }
   });
@@ -51,6 +62,7 @@ function OperationsScene({ mode, activeStepIndex, scrollProgress }) {
   const forkliftRef = useRef();
   const radarRingRef = useRef();
   const radarGlobeRef = useRef();
+  const smoothPRef = useRef(0.3);
 
   const isDireta = mode === 'direta';
   const count = isDireta ? 3 : 6;
@@ -62,9 +74,12 @@ function OperationsScene({ mode, activeStepIndex, scrollProgress }) {
     [count, spread, startX]
   );
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
-    const p = scrollProgress ? scrollProgress.get() : 0.3;
+    const targetP = scrollProgress ? scrollProgress.get() : 0.3;
+    smoothPRef.current = THREE.MathUtils.damp(smoothPRef.current, targetP, 6.0, delta);
+    const p = smoothPRef.current;
 
     if (moverRef.current) {
       const minX = stationPositions[0];
@@ -264,7 +279,7 @@ function OperationsScene({ mode, activeStepIndex, scrollProgress }) {
         <MiniSeSTruck scale={0.58} />
       </group>
 
-      <ContactShadows position={[0, 0, 0]} opacity={0.26} scale={16} blur={2.4} resolution={256} color="#081b38" />
+      <SoftShadowPlane position={[0, 0, 0]} scale={[12.5, 4.2]} opacity={0.24} />
     </group>
   );
 }
@@ -275,11 +290,13 @@ export function OperationsFlowCanvas({ mode = 'direta', activeStepIndex = 0, scr
   const totalSteps = mode === 'direta' ? 3 : 6;
 
   return (
-    <ViewportCanvas camera={{ position: [0, 4.8, 9.6], fov: 38 }} dpr={[1, 1.5]} shadows={false}>
+    <ViewportCanvas camera={{ position: [0, 4.8, 9.6], fov: 38 }} dpr={[1, 1.35]} shadows={false}>
       <OrbitControls
         ref={controlsRef}
         enableZoom={false}
         enablePan={false}
+        enableDamping
+        dampingFactor={0.07}
         minPolarAngle={Math.PI / 6}
         maxPolarAngle={Math.PI / 2.2}
         onStart={() => {

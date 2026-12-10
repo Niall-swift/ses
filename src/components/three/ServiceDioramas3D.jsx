@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ContactShadows, Float, OrbitControls, RoundedBox } from '@react-three/drei';
+import { Float, OrbitControls, RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { ViewportCanvas } from './CanvasWrapper';
+import { SoftShadowPlane } from './SoftShadowPlane';
 import { MiniDeliveryVan, MiniForklift, MiniSeSTruck, PalletCargo } from './TruckModel3D';
 
 function DioramaLighting({ accent = '#d99b26' }) {
@@ -49,15 +50,21 @@ function DiretoScene({ scrollProgress }) {
     [tubeGeom, railGeom]
   );
 
-  useFrame((state, delta) => {
+  const smoothPRef = useRef(0.35);
+
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
-    const p = scrollProgress ? scrollProgress.get() : 0.35;
+    const targetP = scrollProgress ? scrollProgress.get() : 0.35;
+    smoothPRef.current = THREE.MathUtils.damp(smoothPRef.current, targetP, 6.0, delta);
+    const p = smoothPRef.current;
 
     if (groupRef.current) {
-      groupRef.current.rotation.y = THREE.MathUtils.lerp(
+      groupRef.current.rotation.y = THREE.MathUtils.damp(
         groupRef.current.rotation.y,
         (p - 0.5) * 0.48,
-        delta * 4
+        6.0,
+        delta
       );
     }
 
@@ -189,7 +196,7 @@ function DiretoScene({ scrollProgress }) {
         <MiniSeSTruck scale={0.58} />
       </group>
 
-      <ContactShadows position={[0, 0, 0]} opacity={0.28} scale={10} blur={2.4} resolution={256} color="#081b38" />
+      <SoftShadowPlane position={[0, 0, 0]} scale={[7.2, 3.6]} opacity={0.26} />
     </group>
   );
 }
@@ -204,16 +211,21 @@ function DedicadaScene({ scrollProgress }) {
   const scanHaloRef = useRef();
   const satGroupRef = useRef();
   const turntableRef = useRef();
+  const smoothPRef = useRef(0.4);
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
-    const p = scrollProgress ? scrollProgress.get() : 0.4;
+    const targetP = scrollProgress ? scrollProgress.get() : 0.4;
+    smoothPRef.current = THREE.MathUtils.damp(smoothPRef.current, targetP, 6.0, delta);
+    const p = smoothPRef.current;
 
     if (turntableRef.current) {
-      turntableRef.current.rotation.y = THREE.MathUtils.lerp(
+      turntableRef.current.rotation.y = THREE.MathUtils.damp(
         turntableRef.current.rotation.y,
         t * 0.24 + p * Math.PI * 1.1,
-        delta * 5
+        6.0,
+        delta
       );
     }
     if (ring1Ref.current) {
@@ -307,7 +319,7 @@ function DedicadaScene({ scrollProgress }) {
         ))}
       </group>
 
-      <ContactShadows position={[0, 0, 0]} opacity={0.28} scale={9} blur={2.4} resolution={256} color="#081b38" />
+      <SoftShadowPlane position={[0, 0, 0]} scale={[5.6, 5.2]} opacity={0.26} />
     </group>
   );
 }
@@ -321,19 +333,24 @@ function FracionadoScene({ scrollProgress }) {
   const boxesRef = useRef([]);
   const forkliftRef = useRef();
   const scanBeamRef = useRef();
+  const smoothPRef = useRef(0.4);
 
   const boxColors = ['#d99b26', '#1e6bb8', '#081b38', '#5aa5e6', '#f0b840'];
   const rollerXs = useMemo(() => Array.from({ length: 13 }, (_, i) => -2.25 + i * 0.27), []);
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
-    const p = scrollProgress ? scrollProgress.get() : 0.4;
+    const targetP = scrollProgress ? scrollProgress.get() : 0.4;
+    smoothPRef.current = THREE.MathUtils.damp(smoothPRef.current, targetP, 6.0, delta);
+    const p = smoothPRef.current;
 
     if (groupRef.current) {
-      groupRef.current.rotation.y = THREE.MathUtils.lerp(
+      groupRef.current.rotation.y = THREE.MathUtils.damp(
         groupRef.current.rotation.y,
         (p - 0.5) * 0.45,
-        delta * 4
+        6.0,
+        delta
       );
     }
 
@@ -342,7 +359,7 @@ function FracionadoScene({ scrollProgress }) {
       const offset = ((t * 0.6 + p * 3.2 + idx * 0.85) % 4.2) - 2.2;
       box.position.x = offset;
       const targetZ = offset > 0.2 ? ((idx % 3) - 1) * 0.54 : 0;
-      box.position.z = THREE.MathUtils.lerp(box.position.z, targetZ, 0.08);
+      box.position.z = THREE.MathUtils.damp(box.position.z, targetZ, 7.0, delta);
     });
 
     if (forkliftRef.current) {
@@ -468,7 +485,7 @@ function FracionadoScene({ scrollProgress }) {
       </group>
       <MiniSeSTruck position={[2.0, 0.02, -1.25]} rotation={[0, 0, 0]} scale={0.8} />
 
-      <ContactShadows position={[0, 0, 0]} opacity={0.28} scale={11} blur={2.4} resolution={256} color="#081b38" />
+      <SoftShadowPlane position={[0, 0, 0]} scale={[7.2, 4.4]} opacity={0.26} />
     </group>
   );
 }
@@ -481,6 +498,7 @@ function RegionalScene({ scrollProgress }) {
   const mapGroupRef = useRef();
   const truckRefs = useRef([]);
   const pulseRefs = useRef([]);
+  const smoothPRef = useRef(0.4);
 
   // Sculpted organic coastal terrain via ExtrudeGeometry
   const territoryGeom = useMemo(() => {
@@ -565,15 +583,19 @@ function RegionalScene({ scrollProgress }) {
     [territoryGeom, plateauGeom, tubeGeoms]
   );
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
-    const p = scrollProgress ? scrollProgress.get() : 0.4;
+    const targetP = scrollProgress ? scrollProgress.get() : 0.4;
+    smoothPRef.current = THREE.MathUtils.damp(smoothPRef.current, targetP, 6.0, delta);
+    const p = smoothPRef.current;
 
     if (mapGroupRef.current) {
-      mapGroupRef.current.rotation.y = THREE.MathUtils.lerp(
+      mapGroupRef.current.rotation.y = THREE.MathUtils.damp(
         mapGroupRef.current.rotation.y,
         (p - 0.5) * 0.65,
-        delta * 4
+        6.0,
+        delta
       );
     }
 
@@ -683,7 +705,7 @@ function RegionalScene({ scrollProgress }) {
         </group>
       ))}
 
-      <ContactShadows position={[0, 0, 0]} opacity={0.28} scale={10} blur={2.4} resolution={256} color="#081b38" />
+      <SoftShadowPlane position={[0, 0, 0]} scale={[7.2, 4.8]} opacity={0.25} />
     </group>
   );
 }
@@ -697,10 +719,12 @@ export function ServiceDioramaCanvas({ type, scrollProgress = null }) {
   };
 
   return (
-    <ViewportCanvas camera={cameraMap[type] || cameraMap.direto} dpr={[1, 1.5]} shadows={false}>
+    <ViewportCanvas camera={cameraMap[type] || cameraMap.direto} dpr={[1, 1.35]} shadows={false}>
       <OrbitControls
         enableZoom={false}
         enablePan={false}
+        enableDamping
+        dampingFactor={0.07}
         minPolarAngle={Math.PI / 5}
         maxPolarAngle={Math.PI / 2.2}
       />
