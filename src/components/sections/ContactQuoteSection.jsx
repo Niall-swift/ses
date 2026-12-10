@@ -46,12 +46,6 @@ export function ContactQuoteSection({ preselectedService }) {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
-  const handleEmailQuote = () => {
-    const subject = encodeURIComponent(`Solicitação de Cotação — ${service} | SeS Expresso`);
-    const body = encodeURIComponent(buildQuoteText());
-    window.location.href = `mailto:${COMPANY.email}?subject=${subject}&body=${body}`;
-  };
-
   const handleCopy = async (key, text) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -281,21 +275,13 @@ export function ContactQuoteSection({ preselectedService }) {
                   </div>
                 </div>
 
-                <div className="mt-6 flex flex-wrap items-center gap-3">
+                <div className="mt-6">
                   <button
                     type="submit"
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-ses-navy px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-ses-blue"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-ses-navy px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-ses-blue"
                   >
                     <Send className="h-4 w-4 text-ses-amber" />
                     Solicitar via WhatsApp ({selectedConsultant.name})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleEmailQuote}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-ses-blue/30 bg-white px-5 py-3.5 text-sm font-bold text-ses-navy transition hover:border-ses-gold"
-                  >
-                    <Mail className="h-4 w-4 text-ses-blue" />
-                    Enviar por E-mail
                   </button>
                 </div>
               </form>

@@ -86,7 +86,7 @@ function buildObstacleAvoidanceRoute(containerEl) {
     const verticalGap = curr.top - prev.bottom;
     const gapY = (prev.bottom + curr.top) * 0.5;
     const currX = currentSide === 'right' ? rightCorridor : leftCorridor;
-    const hasCleanCrossoverGap = verticalGap >= 56;
+    const hasCleanCrossoverGap = verticalGap >= 72;
     const nextSide = hasCleanCrossoverGap
       ? currentSide === 'right'
         ? 'left'
@@ -95,18 +95,18 @@ function buildObstacleAvoidanceRoute(containerEl) {
     const nextX = nextSide === 'right' ? rightCorridor : leftCorridor;
 
     const prevSafeBottom = Math.max(startY + 20, prev.bottom - 10);
-    if (prevSafeBottom < gapY - 22) {
+    if (prevSafeBottom < gapY - 30) {
       pushPt(currX, prevSafeBottom);
     }
 
     if (hasCleanCrossoverGap) {
-      // Smooth monotonic diagonal S-slope across the empty gap (guaranteed strictly increasing Y!)
-      const halfSlope = Math.min(44, Math.max(20, verticalGap * 0.42));
+      // Wide, lazy S-curve descent across generous inter-section gaps
+      const halfSlope = Math.min(80, Math.max(34, verticalGap * 0.44));
       const spanX = nextX - currX;
       pushPt(currX, gapY - halfSlope);
-      pushPt(currX + spanX * 0.25, gapY - halfSlope * 0.48);
+      pushPt(currX + spanX * 0.25, gapY - halfSlope * 0.45);
       pushPt(currX + spanX * 0.5, gapY);
-      pushPt(currX + spanX * 0.75, gapY + halfSlope * 0.48);
+      pushPt(currX + spanX * 0.75, gapY + halfSlope * 0.45);
       pushPt(nextX, gapY + halfSlope);
     }
 
@@ -150,10 +150,11 @@ function buildObstacleAvoidanceRoute(containerEl) {
     stopWaypoints.push({ ...finalStopMeta, x: docW * 0.5, y: endY });
   }
 
-  const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.38);
+  const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.35);
 
-  const samples = 440;
-  const sampledPts = curve.getPoints(samples);
+  // IMPORTANT: getSpacedPoints uses arc-length parameterization (getPointAt), matching getPointAt(u) in useFrame!
+  const samples = 500;
+  const sampledPts = curve.getSpacedPoints(samples);
   const svgPath = sampledPts
     .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`)
     .join(' ');
@@ -164,12 +165,11 @@ function buildObstacleAvoidanceRoute(containerEl) {
     let bestT = 0;
     let bestDist = Infinity;
     for (let i = 0; i <= samples; i++) {
-      const t = i / samples;
-      const p = curve.getPointAt(t);
+      const p = sampledPts[i];
       const d = Math.hypot(p.x - sw.x, p.y - sw.y);
       if (d < bestDist) {
         bestDist = d;
-        bestT = t;
+        bestT = i / samples;
       }
     }
     return { ...sw, t: bestT };
@@ -229,7 +229,8 @@ const tanScratch = new THREE.Vector3();
 function MapRouteTruck3D({ routeRef, onStatusChange }) {
   const { camera } = useThree();
   const rootRef = useRef();
-  const orientRef = useRef();
+  const yawRef = useRef();
+  const pitchRef = useRef();
   const leftDoorRef = useRef();
   const rightDoorRef = useRef();
   const wheelRefs = useRef([]);
@@ -239,10 +240,10 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
   const dockRingRef = useRef();
   const dockRingMatRef = useRef();
 
-  const smoothScrollYRef = useRef(0);
   const lastScrollYRef = useRef(0);
   const wheelSpeedRef = useRef(1.2);
   const smoothTRef = useRef(0);
+  const facingDirRef = useRef(1); // +1 facing right, -1 facing left
   const lastVisibleRef = useRef(false);
   const lastLoadedRef = useRef(0);
   const lastStopIdxRef = useRef(-1);
@@ -258,24 +259,16 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
     const tClock = state.clock.elapsedTime;
     const winW = window.innerWidth;
     const winH = window.innerHeight;
-    const targetScrollY = window.scrollY;
-
-    // Frame-rate-independent exponential smoothing turns stepped wheel ticks into smooth motion
-    smoothScrollYRef.current = THREE.MathUtils.damp(
-      smoothScrollYRef.current,
-      targetScrollY,
-      7.5,
-      delta
-    );
-    const scrollY = smoothScrollYRef.current;
+    const scrollY = window.scrollY;
     const scrollVel = Math.abs(scrollY - lastScrollYRef.current) / Math.max(0.001, delta);
     lastScrollYRef.current = scrollY;
 
-    const focusDocY = scrollY + winH * 0.54;
-    const visible = focusDocY >= route.startY - 40 && scrollY > 180;
+    const focusDocY = scrollY + winH * 0.52;
+    const visible = focusDocY >= route.startY - 30 && scrollY > 180;
     rootRef.current.visible = visible;
 
     if (!visible) {
+      smoothTRef.current = 0;
       if (lastVisibleRef.current) {
         lastVisibleRef.current = false;
         lastLoadedRef.current = 0;
@@ -286,8 +279,9 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
       return;
     }
 
+    // Tight high-responsiveness damp along exact spline keeps truck glued right on the road line
     const rawT = getTForDocY(route, focusDocY);
-    smoothTRef.current = THREE.MathUtils.damp(smoothTRef.current, rawT, 8.0, delta);
+    smoothTRef.current = THREE.MathUtils.damp(smoothTRef.current, rawT, 18, delta);
     const u = smoothTRef.current;
 
     route.curve.getPointAt(u, ptScratch);
@@ -297,10 +291,9 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
     const screenY = ptScratch.y - scrollY;
     const { wx, wy } = screenToWorld(screenX, screenY, winW, winH, camera);
 
-    rootRef.current.position.x = THREE.MathUtils.damp(rootRef.current.position.x, wx, 14, delta);
-    rootRef.current.position.y = THREE.MathUtils.damp(rootRef.current.position.y, wy, 14, delta);
+    rootRef.current.position.set(wx, wy, 0);
 
-    const baseScale = winW < 640 ? 0.36 : winW < 1024 ? 0.44 : winW < 1280 ? 0.48 : 0.58;
+    const baseScale = winW < 640 ? 0.36 : winW < 1024 ? 0.44 : winW < 1280 ? 0.52 : 0.62;
     rootRef.current.scale.setScalar(baseScale);
 
     const loadingStops = route.stops.slice(0, 6);
@@ -319,7 +312,6 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
     const isFinished = finalStop ? u >= finalStop.t - 0.02 : false;
     if (isFinished) passedCount = loadingStops.length;
 
-    // Update pre-mounted cargo pallets cleanly via refs (zero React re-renders!)
     cargoRefs.current.forEach((slot, idx) => {
       if (!slot) return;
       const shouldShow = idx < passedCount;
@@ -332,7 +324,6 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
       }
     });
 
-    // Notify parent HUD ONLY when integer state changes
     if (
       !lastVisibleRef.current ||
       passedCount !== lastLoadedRef.current ||
@@ -354,13 +345,45 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
     const isLoading = currentStop !== -1;
     const doorsOpen = isLoading || isFinished;
 
-    // Smooth steering along curve tangent
-    if (orientRef.current) {
-      const targetAngle = Math.atan2(-tanScratch.y, tanScratch.x);
-      let diff = targetAngle - orientRef.current.rotation.z;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      orientRef.current.rotation.z += diff * (1 - Math.exp(-6.5 * delta));
+    // Smooth upright 3D vehicle steering (roof always UP, turns cleanly left <-> right via Y-axis yaw!)
+    if (tanScratch.x > 0.16) facingDirRef.current = 1;
+    else if (tanScratch.x < -0.16) facingDirRef.current = -1;
+
+    if (yawRef.current) {
+      let targetYaw;
+      if (isLoading || isFinished) {
+        // Angle slightly rear-quarter toward camera so open baú & incoming crate are clearly visible
+        targetYaw = facingDirRef.current > 0 ? -0.95 : -Math.PI + 0.95;
+      } else {
+        // Dynamic 3/4 view turning smoothly between right-facing and left-facing through front 3/4
+        const curveBias = THREE.MathUtils.clamp(tanScratch.x, -1, 1);
+        targetYaw =
+          facingDirRef.current > 0
+            ? -0.45 + (1 - Math.abs(curveBias)) * -0.25
+            : -Math.PI + 0.45 + (1 - Math.abs(curveBias)) * 0.25;
+      }
+      yawRef.current.rotation.y = THREE.MathUtils.damp(
+        yawRef.current.rotation.y,
+        targetYaw,
+        6.5,
+        delta
+      );
+    }
+
+    if (pitchRef.current) {
+      // Gentle downhill pitch along road slope without ever tipping past -24 degrees
+      const slopeRatio = THREE.MathUtils.clamp(
+        tanScratch.y / Math.max(0.25, Math.abs(tanScratch.x) + Math.abs(tanScratch.y)),
+        0,
+        1
+      );
+      const targetPitch = isLoading || isFinished ? -0.05 : -slopeRatio * 0.36;
+      pitchRef.current.rotation.z = THREE.MathUtils.damp(
+        pitchRef.current.rotation.z,
+        targetPitch,
+        6.5,
+        delta
+      );
     }
 
     const targetSpin = isLoading ? 0.15 : Math.min(14, scrollVel * 0.008 + 1.25);
@@ -430,8 +453,10 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
       <pointLight position={[0, 2, 6]} intensity={0.9} color="#f0b840" distance={20} />
 
       <group ref={rootRef} visible={false}>
-        <group ref={orientRef}>
-          <group rotation={[0.72, 0, 0]}>
+        {/* Gentle elevated 3/4 isometric tilt, upright roof ALWAYS up */}
+        <group rotation={[0.3, 0, 0]}>
+          <group ref={yawRef} rotation={[0, -0.45, 0]}>
+            <group ref={pitchRef}>
             {[1.18, 0.35, -0.95, -1.48].map((ax, ai) => (
               <React.Fragment key={ai}>
                 {[0.48, -0.48].map((az, zi) => (
@@ -555,6 +580,7 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
             </group>
 
             <SoftShadowPlane position={[0, 0.01, 0]} scale={[4.8, 2.2]} opacity={0.28} />
+            </group>
           </group>
         </group>
       </group>
@@ -641,8 +667,9 @@ export function MapRouteExperience({ containerRef }) {
   }, []);
 
   useEffect(() => {
+    const el = containerRef?.current;
     const updateRoute = () => {
-      const data = buildObstacleAvoidanceRoute(containerRef?.current);
+      const data = buildObstacleAvoidanceRoute(el);
       if (data) {
         routeRef.current = data;
         setRouteLayout(data);
@@ -650,13 +677,23 @@ export function MapRouteExperience({ containerRef }) {
     };
 
     updateRoute();
-    const t1 = setTimeout(updateRoute, 450);
-    const t2 = setTimeout(updateRoute, 1200);
+    const t1 = setTimeout(updateRoute, 350);
+    const t2 = setTimeout(updateRoute, 1000);
     window.addEventListener('resize', updateRoute, { passive: true });
+
+    let ro = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => {
+        updateRoute();
+      });
+      ro.observe(el);
+    }
+
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
       window.removeEventListener('resize', updateRoute);
+      if (ro) ro.disconnect();
     };
   }, [containerRef]);
 

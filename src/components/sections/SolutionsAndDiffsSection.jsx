@@ -17,13 +17,9 @@ const DIFF_ICONS = [Sliders, Zap, MapPinned, Layers, Activity, Handshake];
 export function SolutionsAndDiffsSection() {
   return (
     <section id="solucoes" className="relative z-10 bg-transparent py-20 text-ses-navy sm:py-28">
-      <div className="ses-container">
+      <div className="ses-container" data-route-block="solucoes" data-stop-id="solucoes">
         {/* SOLUÇÕES LOGÍSTICAS */}
-        <div
-          data-route-block="solucoes"
-          data-stop-id="solucoes"
-          className="grid gap-10 lg:grid-cols-12 lg:items-center"
-        >
+        <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
           <div className="rounded-3xl bg-white p-5 shadow-sm lg:col-span-5">
             <SectionHeader
               eyebrow={LOGISTICS_SOLUTIONS.eyebrow}
@@ -50,7 +46,7 @@ export function SolutionsAndDiffsSection() {
         </div>
 
         {/* NOSSOS DIFERENCIAIS */}
-        <div data-route-block="diferenciais" className="mt-28">
+        <div className="mt-24">
           <div className="mx-auto max-w-3xl rounded-3xl bg-white px-4 py-2">
             <SectionHeader
               eyebrow={DIFFERENTIALS.eyebrow}
@@ -86,7 +82,7 @@ export function SolutionsAndDiffsSection() {
         </div>
 
         {/* MAIS DO QUE TRANSPORTE */}
-        <div data-route-block="parceria" className="mt-24">
+        <div className="mt-20">
           <Reveal delay={0.1} className="overflow-hidden rounded-3xl bg-gradient-to-br from-ses-navy via-ses-royal to-ses-blue p-8 text-white shadow-xl sm:p-12">
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-8">

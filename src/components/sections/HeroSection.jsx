@@ -3,7 +3,6 @@ import { motion, useScroll } from 'framer-motion';
 import {
   ArrowRight,
   Box,
-  Compass,
   Lightbulb,
   MapPin,
   Pause,
@@ -14,14 +13,6 @@ import {
 import { COMPANY } from '../../data/sesData';
 import { HeroTruckCanvas } from '../three/HeroTruckCanvas';
 
-const CAMERA_OPTIONS = [
-  { id: 'auto', label: 'Automático' },
-  { id: 'hero', label: '3/4 Frota' },
-  { id: 'side', label: 'Lateral' },
-  { id: 'cab', label: 'Cabine' },
-  { id: 'rear', label: 'Baú' },
-];
-
 export function HeroSection() {
   const sectionRef = useRef(null);
   const { scrollYProgress } = useScroll({
@@ -29,7 +20,6 @@ export function HeroSection() {
     offset: ['start start', 'end start'],
   });
 
-  const [cameraMode, setCameraMode] = useState('auto');
   const [doorsOpen, setDoorsOpen] = useState(false);
   const [manualDoorsOverride, setManualDoorsOverride] = useState(false);
   const [lightsOn, setLightsOn] = useState(true);
@@ -37,12 +27,7 @@ export function HeroSection() {
 
   const handleToggleDoors = () => {
     setManualDoorsOverride(true);
-    setDoorsOpen((prev) => {
-      const next = !prev;
-      if (next) setCameraMode('rear');
-      else if (cameraMode === 'rear') setCameraMode('auto');
-      return next;
-    });
+    setDoorsOpen((prev) => !prev);
   };
 
   return (
@@ -136,8 +121,8 @@ export function HeroSection() {
             {/* Borderless Transparent 3D Viewport */}
             <div className="h-[340px] w-full cursor-grab active:cursor-grabbing sm:h-[440px] lg:h-[520px]">
               <HeroTruckCanvas
-                cameraPreset={cameraMode}
-                manualPresetActive={cameraMode !== 'auto'}
+                cameraPreset="hero"
+                manualPresetActive={false}
                 doorsOpen={doorsOpen}
                 manualDoorsOverride={manualDoorsOverride}
                 lightsOn={lightsOn}
@@ -147,31 +132,7 @@ export function HeroSection() {
             </div>
 
             {/* Light Floating Control Pills */}
-            <div className="mt-1 flex flex-wrap items-center justify-center gap-2 lg:justify-between">
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
-                <span className="mr-1 hidden items-center gap-1 text-xs font-semibold text-slate-500 sm:inline-flex">
-                  <Compass className="h-3.5 w-3.5 text-ses-blue" />
-                  Vista:
-                </span>
-                {CAMERA_OPTIONS.map((cam) => (
-                  <button
-                    key={cam.id}
-                    type="button"
-                    onClick={() => {
-                      setCameraMode(cam.id);
-                      if (cam.id === 'auto') setManualDoorsOverride(false);
-                    }}
-                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                      cameraMode === cam.id
-                        ? 'bg-ses-navy text-white shadow-sm'
-                        : 'border border-slate-200 bg-white/90 text-slate-600 hover:border-ses-blue/40 hover:text-ses-navy'
-                    }`}
-                  >
-                    {cam.label}
-                  </button>
-                ))}
-              </div>
-
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2 lg:justify-end">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"

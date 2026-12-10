@@ -19,9 +19,7 @@ function ServiceEditorialRow({ service, index, onQuote }) {
   return (
     <div
       ref={rowRef}
-      data-route-block={`service-${service.id}`}
-      data-stop-id={index === 0 ? 'servicos' : undefined}
-      className="relative my-14 grid items-center gap-8 py-6 sm:my-24 sm:py-8 lg:grid-cols-12 lg:gap-10"
+      className="relative my-10 grid items-center gap-8 py-4 sm:my-16 sm:py-6 lg:grid-cols-12 lg:gap-10"
     >
       {/* Borderless Transparent 3D Scene Floating Directly on Page */}
       <div
@@ -98,30 +96,38 @@ export function ServicesSection({ onSelectService }) {
   return (
     <section id="servicos" className="relative z-10 overflow-hidden bg-transparent py-16 sm:py-24">
       <div className="ses-container relative">
-        <div
-          data-route-block="servicos-header"
-          className="flex flex-col justify-between gap-6 bg-white py-4 lg:flex-row lg:items-end"
-        >
-          <SectionHeader
-            eyebrow="NOSSOS SERVIÇOS"
-            title="Soluções para diferentes necessidades"
-            subtitle="Modalidades pensadas para atender cada operação com segurança, agilidade e previsibilidade."
-            light
-          />
-          <Reveal
-            delay={0.12}
-            className="max-w-md rounded-2xl border border-ses-blue/20 bg-ses-mist p-4 text-sm font-medium text-ses-navy"
-          >
-            {SERVICES_NOTE}
-          </Reveal>
-        </div>
+        <div data-route-block="servicos-top" data-stop-id="servicos">
+          <div className="flex flex-col justify-between gap-6 bg-white py-4 lg:flex-row lg:items-end">
+            <SectionHeader
+              eyebrow="NOSSOS SERVIÇOS"
+              title="Soluções para diferentes necessidades"
+              subtitle="Modalidades pensadas para atender cada operação com segurança, agilidade e previsibilidade."
+              light
+            />
+            <Reveal
+              delay={0.12}
+              className="max-w-md rounded-2xl border border-ses-blue/20 bg-ses-mist p-4 text-sm font-medium text-ses-navy"
+            >
+              {SERVICES_NOTE}
+            </Reveal>
+          </div>
 
-        <div>
-          {SERVICES.map((service, idx) => (
+          {SERVICES.slice(0, 2).map((service, idx) => (
             <ServiceEditorialRow
               key={service.id}
               service={service}
               index={idx}
+              onQuote={handleQuote}
+            />
+          ))}
+        </div>
+
+        <div data-route-block="servicos-bottom" className="mt-24 sm:mt-32">
+          {SERVICES.slice(2).map((service, idx) => (
+            <ServiceEditorialRow
+              key={service.id}
+              service={service}
+              index={idx + 2}
               onQuote={handleQuote}
             />
           ))}
