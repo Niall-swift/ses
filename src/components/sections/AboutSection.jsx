@@ -12,10 +12,14 @@ const ICONS = {
 
 export function AboutSection() {
   return (
-    <section id="quem-somos" className="relative z-10 bg-transparent py-20 text-ses-navy sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section id="quem-somos" className="relative z-10 bg-transparent py-20 text-ses-navy sm:py-28">
+      <div
+        data-route-block="quem-somos"
+        data-stop-id="quem-somos"
+        className="ses-container"
+      >
         <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
-          <div className="rounded-3xl bg-white/80 p-5 backdrop-blur-sm lg:col-span-5">
+          <div className="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm lg:col-span-5">
             <SectionHeader eyebrow={ABOUT.eyebrow} title={ABOUT.title} light />
             <Reveal delay={0.12} className="mt-6 space-y-4 text-base leading-relaxed text-slate-600 sm:text-lg">
               {ABOUT.paragraphs.map((p, i) => (

@@ -47,8 +47,13 @@ export function OperationsSection() {
       id="como-funciona"
       className="relative z-10 bg-transparent py-20 text-ses-navy sm:py-24"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+      <div className="ses-container">
+        <div
+          data-route-block="como-funciona"
+          data-stop-id="como-funciona"
+          className="pb-4"
+        >
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <SectionHeader
             eyebrow="COMO FUNCIONA"
             title="Do ponto de coleta ao destino"
@@ -188,10 +193,16 @@ export function OperationsSection() {
             );
           })}
         </div>
+        </div>
 
         {/* BASE OPERACIONAL - RIO DE JANEIRO */}
-        <div id="base-rj" className="mt-24 grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          <Reveal className="rounded-3xl bg-white/85 p-6 shadow-sm backdrop-blur-sm lg:col-span-5">
+        <div
+          id="base-rj"
+          data-route-block="base-rj"
+          data-stop-id="base-rj"
+          className="mt-28 grid items-center gap-10 lg:grid-cols-12 lg:gap-12"
+        >
+          <Reveal className="rounded-3xl bg-white p-6 shadow-sm lg:col-span-5">
             <div className="inline-flex items-center gap-2 rounded-full border border-ses-blue/25 bg-ses-blue/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-ses-navy">
               <MapPin className="h-3.5 w-3.5 text-ses-gold" />
               {BASE_RJ.eyebrow}

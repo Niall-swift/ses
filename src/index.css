@@ -26,6 +26,11 @@
   background-size: 56px 56px;
 }
 
+/* Balanced container leaving generous lateral map corridors on lg/xl screens */
+.ses-container {
+  @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:max-w-[840px] lg:px-4 xl:max-w-[1060px] 2xl:max-w-[1180px];
+}
+
 .bg-hero-clean {
   background:
     radial-gradient(52% 48% at 75% 42%, rgba(90, 165, 230, 0.14) 0%, rgba(255, 255, 255, 0) 72%),

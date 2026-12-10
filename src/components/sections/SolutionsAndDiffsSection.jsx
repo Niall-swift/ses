@@ -16,11 +16,15 @@ const DIFF_ICONS = [Sliders, Zap, MapPinned, Layers, Activity, Handshake];
 
 export function SolutionsAndDiffsSection() {
   return (
-    <section id="solucoes" className="relative z-10 bg-transparent py-20 text-ses-navy sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section id="solucoes" className="relative z-10 bg-transparent py-20 text-ses-navy sm:py-28">
+      <div className="ses-container">
         {/* SOLUÇÕES LOGÍSTICAS */}
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
-          <div className="rounded-3xl bg-white/85 p-5 shadow-sm backdrop-blur-sm lg:col-span-5">
+        <div
+          data-route-block="solucoes"
+          data-stop-id="solucoes"
+          className="grid gap-10 lg:grid-cols-12 lg:items-center"
+        >
+          <div className="rounded-3xl bg-white p-5 shadow-sm lg:col-span-5">
             <SectionHeader
               eyebrow={LOGISTICS_SOLUTIONS.eyebrow}
               title={LOGISTICS_SOLUTIONS.title}
@@ -46,13 +50,15 @@ export function SolutionsAndDiffsSection() {
         </div>
 
         {/* NOSSOS DIFERENCIAIS */}
-        <div className="mt-24">
-          <SectionHeader
-            eyebrow={DIFFERENTIALS.eyebrow}
-            title={DIFFERENTIALS.title}
-            align="center"
-            light
-          />
+        <div data-route-block="diferenciais" className="mt-28">
+          <div className="mx-auto max-w-3xl rounded-3xl bg-white px-4 py-2">
+            <SectionHeader
+              eyebrow={DIFFERENTIALS.eyebrow}
+              title={DIFFERENTIALS.title}
+              align="center"
+              light
+            />
+          </div>
 
           <StaggerGrid className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {DIFFERENTIALS.items.map((diff, idx) => {
@@ -80,7 +86,8 @@ export function SolutionsAndDiffsSection() {
         </div>
 
         {/* MAIS DO QUE TRANSPORTE */}
-        <Reveal delay={0.1} className="mt-20 overflow-hidden rounded-3xl bg-gradient-to-br from-ses-navy via-ses-royal to-ses-blue p-8 text-white shadow-xl sm:p-12">
+        <div data-route-block="parceria" className="mt-24">
+          <Reveal delay={0.1} className="overflow-hidden rounded-3xl bg-gradient-to-br from-ses-navy via-ses-royal to-ses-blue p-8 text-white shadow-xl sm:p-12">
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div className="lg:col-span-8">
               <div className="inline-flex items-center gap-2 rounded-full border border-ses-amber/35 bg-ses-gold/15 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.18em] text-ses-amber">
@@ -113,7 +120,8 @@ export function SolutionsAndDiffsSection() {
               </div>
             </div>
           </div>
-        </Reveal>
+          </Reveal>
+        </div>
       </div>
     </section>
   );

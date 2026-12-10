@@ -19,7 +19,9 @@ function ServiceEditorialRow({ service, index, onQuote }) {
   return (
     <div
       ref={rowRef}
-      className="relative grid items-center gap-8 border-t border-slate-200/80 py-14 first:border-t-0 sm:py-20 lg:grid-cols-12 lg:gap-12"
+      data-route-block={`service-${service.id}`}
+      data-stop-id={index === 0 ? 'servicos' : undefined}
+      className="relative my-14 grid items-center gap-8 py-6 sm:my-24 sm:py-8 lg:grid-cols-12 lg:gap-10"
     >
       {/* Borderless Transparent 3D Scene Floating Directly on Page */}
       <div
@@ -43,7 +45,7 @@ function ServiceEditorialRow({ service, index, onQuote }) {
       {/* Editorial Service Copy */}
       <Reveal
         delay={0.08}
-        className={`rounded-3xl bg-white/85 p-6 shadow-sm backdrop-blur-sm lg:col-span-5 ${isReversed ? 'lg:order-1' : 'lg:order-2'}`}
+        className={`rounded-3xl bg-white p-5 lg:col-span-5 ${isReversed ? 'lg:order-1' : 'lg:order-2'}`}
       >
         <div className="inline-flex items-center gap-2.5">
           <span className="inline-flex h-7 items-center rounded-lg bg-ses-navy px-2.5 font-display text-xs font-bold tracking-widest text-ses-amber">
@@ -94,20 +96,21 @@ export function ServicesSection({ onSelectService }) {
   };
 
   return (
-    <section id="servicos" className="relative z-10 overflow-hidden bg-transparent py-20 sm:py-24">
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-6 pb-8 lg:flex-row lg:items-end">
-          <div className="rounded-3xl bg-white/80 p-4 backdrop-blur-sm">
-            <SectionHeader
-              eyebrow="NOSSOS SERVIÇOS"
-              title="Soluções para diferentes necessidades"
-              subtitle="Modalidades pensadas para atender cada operação com segurança, agilidade e previsibilidade."
-              light
-            />
-          </div>
+    <section id="servicos" className="relative z-10 overflow-hidden bg-transparent py-16 sm:py-24">
+      <div className="ses-container relative">
+        <div
+          data-route-block="servicos-header"
+          className="flex flex-col justify-between gap-6 bg-white py-4 lg:flex-row lg:items-end"
+        >
+          <SectionHeader
+            eyebrow="NOSSOS SERVIÇOS"
+            title="Soluções para diferentes necessidades"
+            subtitle="Modalidades pensadas para atender cada operação com segurança, agilidade e previsibilidade."
+            light
+          />
           <Reveal
             delay={0.12}
-            className="max-w-md rounded-2xl border border-ses-blue/20 bg-white/90 p-4 text-sm font-medium text-ses-navy shadow-sm backdrop-blur-md"
+            className="max-w-md rounded-2xl border border-ses-blue/20 bg-ses-mist p-4 text-sm font-medium text-ses-navy"
           >
             {SERVICES_NOTE}
           </Reveal>

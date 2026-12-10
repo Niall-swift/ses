@@ -64,9 +64,13 @@ export function ContactQuoteSection({ preselectedService }) {
 
   return (
     <>
-      <section id="contato" className="relative z-10 overflow-hidden bg-transparent py-20 text-ses-navy sm:py-24">
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl rounded-3xl bg-white/85 p-5 backdrop-blur-sm">
+      <section id="contato" className="relative z-10 overflow-hidden bg-transparent py-20 text-ses-navy sm:py-28">
+        <div
+          data-route-block="contato"
+          data-stop-id="contato"
+          className="ses-container relative"
+        >
+          <div className="max-w-3xl rounded-3xl bg-white p-5">
             <SectionHeader
               eyebrow={CONTACTS.eyebrow}
               title={CONTACTS.headline}
@@ -302,7 +306,7 @@ export function ContactQuoteSection({ preselectedService }) {
 
       {/* CLEAN WHITE FOOTER MATCHING PDF PAGES */}
       <footer className="relative z-10 border-t border-slate-200 bg-white/95 py-10 text-ses-navy backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 text-center sm:px-6 lg:flex-row lg:px-8 lg:text-left">
+        <div className="ses-container flex flex-col items-center justify-between gap-6 text-center lg:flex-row lg:text-left">
           <BrandLogo size="md" />
 
           <div>

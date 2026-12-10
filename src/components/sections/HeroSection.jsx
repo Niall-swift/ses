@@ -52,7 +52,10 @@ export function HeroSection() {
       className="relative z-10 overflow-hidden bg-transparent pt-24 pb-12 sm:pt-28 sm:pb-16 lg:min-h-[92vh] lg:pt-32"
     >
 
-      <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-4 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8">
+      <div
+        data-route-block="hero"
+        className="ses-container relative grid items-center gap-6 lg:grid-cols-12 lg:gap-8"
+      >
         {/* Left Copy Column */}
         <motion.div
           initial={{ opacity: 0, y: 24 }}

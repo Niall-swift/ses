@@ -5,9 +5,13 @@ import { SectionHeader, StaggerGrid, StaggerItem, TiltCard3D } from '../MotionPr
 
 export function ClientsSection() {
   return (
-    <section id="clientes" className="relative z-10 bg-transparent py-20 text-ses-navy sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-3xl rounded-3xl bg-white/85 px-6 py-4 backdrop-blur-sm">
+    <section id="clientes" className="relative z-10 bg-transparent py-20 text-ses-navy sm:py-28">
+      <div
+        data-route-block="clientes"
+        data-stop-id="clientes"
+        className="ses-container"
+      >
+        <div className="mx-auto max-w-3xl rounded-3xl bg-white px-6 py-4">
           <SectionHeader
             eyebrow={CLIENTS.eyebrow}
             title={CLIENTS.title}
