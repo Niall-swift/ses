@@ -5,13 +5,11 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    overflow-x: clip;
   }
   body {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     background-color: #ffffff;
     color: #081b38;
-    overflow-x: clip;
   }
   h1, h2, h3, h4, .font-display {
     font-family: 'Space Grotesk', system-ui, sans-serif;
@@ -52,4 +50,14 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #d99b26;
+}
+
+@keyframes ses-dash-flow {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+.ses-route-flow {
+  animation: ses-dash-flow 1.8s linear infinite;
 }

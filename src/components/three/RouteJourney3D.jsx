@@ -231,6 +231,7 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
   const rootRef = useRef();
   const yawRef = useRef();
   const pitchRef = useRef();
+  const bodySpringRef = useRef();
   const leftDoorRef = useRef();
   const rightDoorRef = useRef();
   const wheelRefs = useRef([]);
@@ -244,6 +245,8 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
   const wheelSpeedRef = useRef(1.2);
   const smoothTRef = useRef(0);
   const facingDirRef = useRef(1); // +1 facing right, -1 facing left
+  const suspensionOffsetRef = useRef(0);
+  const suspensionVelRef = useRef(0);
   const lastVisibleRef = useRef(false);
   const lastLoadedRef = useRef(0);
   const lastStopIdxRef = useRef(-1);
@@ -312,6 +315,9 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
     const isFinished = finalStop ? u >= finalStop.t - 0.02 : false;
     if (isFinished) passedCount = loadingStops.length;
 
+    const isLoading = currentStop !== -1;
+    const doorsOpen = isLoading || isFinished;
+
     cargoRefs.current.forEach((slot, idx) => {
       if (!slot) return;
       const shouldShow = idx < passedCount;
@@ -323,6 +329,20 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
         slot.scale.setScalar(0.01);
       }
     });
+
+    // Trigger tactile suspension dip when a new cargo load lands inside the baú!
+    if (passedCount > lastLoadedRef.current) {
+      suspensionVelRef.current = -0.65;
+    }
+
+    if (bodySpringRef.current) {
+      // Critically damped spring bounce + subtle road vibration
+      const springForce = -48 * suspensionOffsetRef.current - 9.5 * suspensionVelRef.current;
+      suspensionVelRef.current += springForce * delta;
+      suspensionOffsetRef.current += suspensionVelRef.current * delta;
+      const roadHum = isLoading ? 0 : Math.sin(tClock * 11) * 0.008;
+      bodySpringRef.current.position.y = suspensionOffsetRef.current + roadHum;
+    }
 
     if (
       !lastVisibleRef.current ||
@@ -341,9 +361,6 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
         finished: isFinished,
       });
     }
-
-    const isLoading = currentStop !== -1;
-    const doorsOpen = isLoading || isFinished;
 
     // Smooth upright 3D vehicle steering (roof always UP, turns cleanly left <-> right via Y-axis yaw!)
     if (tanScratch.x > 0.16) facingDirRef.current = 1;
@@ -478,6 +495,8 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
               </React.Fragment>
             ))}
 
+            {/* Suspended Body Group (Chassis, Cab & Baú with cargo bounce) */}
+            <group ref={bodySpringRef}>
             <mesh position={[-0.1, 0.4, 0]}>
               <boxGeometry args={[3.5, 0.12, 0.72]} />
               <meshStandardMaterial color="#1e293b" metalness={0.6} roughness={0.4} />
@@ -486,20 +505,55 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
               <cylinderGeometry args={[0.13, 0.13, 0.46, 16]} />
               <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.2} />
             </mesh>
+            {/* Rear Bumper & LED Tail Lights */}
+            <RoundedBox position={[-1.95, 0.28, 0]} args={[0.08, 0.09, 1.02]} radius={0.02} smoothness={2}>
+              <meshStandardMaterial color="#1e293b" />
+            </RoundedBox>
+            {[-0.4, 0.4].map((tz, ti) => (
+              <mesh key={`tl-${ti}`} position={[-1.99, 0.36, tz]}>
+                <boxGeometry args={[0.03, 0.07, 0.16]} />
+                <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.6} />
+              </mesh>
+            ))}
 
+            {/* Sculpted White Cab with Sun Visor, Mirrors, Grille & Roof Markers */}
             <RoundedBox position={[1.25, 0.92, 0]} args={[0.92, 0.96, 0.98]} radius={0.09} smoothness={3}>
               <meshStandardMaterial color="#ffffff" roughness={0.22} />
             </RoundedBox>
             <RoundedBox position={[1.1, 1.48, 0]} rotation={[0, 0, 0.28]} args={[0.62, 0.22, 0.92]} radius={0.05} smoothness={2}>
               <meshStandardMaterial color="#f8fafc" roughness={0.24} />
             </RoundedBox>
-            <RoundedBox position={[1.68, 1.06, 0]} args={[0.08, 0.44, 0.88]} radius={0.02} smoothness={2}>
+            {/* Sun Visor + 3 Amber Clearance LEDs */}
+            <RoundedBox position={[1.71, 1.32, 0]} rotation={[0, 0, -0.15]} args={[0.12, 0.06, 0.96]} radius={0.02} smoothness={2}>
+              <meshStandardMaterial color="#0f172a" />
+            </RoundedBox>
+            {[-0.28, 0, 0.28].map((az, ai) => (
+              <mesh key={`amb-${ai}`} position={[1.7, 1.37, az]}>
+                <boxGeometry args={[0.03, 0.028, 0.07]} />
+                <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={2.0} />
+              </mesh>
+            ))}
+            {/* Windshield & Side Mirrors */}
+            <RoundedBox position={[1.68, 1.08, 0]} args={[0.08, 0.42, 0.88]} radius={0.02} smoothness={2}>
               <meshStandardMaterial color="#0b1526" roughness={0.08} metalness={0.86} />
             </RoundedBox>
+            {[-0.56, 0.56].map((mz, mi) => (
+              <RoundedBox key={`mir-${mi}`} position={[1.64, 1.08, mz]} args={[0.08, 0.22, 0.06]} radius={0.02} smoothness={2}>
+                <meshStandardMaterial color="#0f172a" />
+              </RoundedBox>
+            ))}
+            {/* Slatted Grille + Emblem + Headlights */}
+            <RoundedBox position={[1.71, 0.7, 0]} args={[0.05, 0.3, 0.64]} radius={0.02} smoothness={2}>
+              <meshStandardMaterial color="#181c24" />
+            </RoundedBox>
+            <mesh position={[1.74, 0.72, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.075, 0.075, 0.03, 16]} />
+              <meshStandardMaterial color="#e2e8f0" metalness={0.92} roughness={0.2} />
+            </mesh>
             {[-0.36, 0.36].map((hz, hi) => (
-              <mesh key={hi} position={[1.71, 0.56, hz]}>
+              <mesh key={hi} position={[1.71, 0.54, hz]}>
                 <boxGeometry args={[0.04, 0.1, 0.16]} />
-                <meshStandardMaterial color="#ffffff" emissive="#fde68a" emissiveIntensity={2.2} />
+                <meshStandardMaterial color="#ffffff" emissive="#fde68a" emissiveIntensity={2.4} />
               </mesh>
             ))}
 
@@ -557,6 +611,7 @@ function MapRouteTruck3D({ routeRef, onStatusChange }) {
                   <meshStandardMaterial color="#f1f5f9" roughness={0.3} />
                 </RoundedBox>
               </group>
+            </group>
             </group>
 
             <mesh ref={dockRingRef} position={[-2.2, 0.08, 0.88]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
@@ -632,7 +687,8 @@ const RouteMapSvg = React.memo(({ routeLayout }) => {
           strokeWidth="3"
           strokeLinecap="round"
           strokeDasharray="12 12"
-          opacity="0.78"
+          opacity="0.82"
+          className="ses-route-flow"
         />
 
         {routeLayout.stops.map((stop) => (
@@ -702,7 +758,7 @@ export function MapRouteExperience({ containerRef }) {
       <RouteMapSvg routeLayout={routeLayout} />
 
       <div className="pointer-events-none fixed inset-0 z-[2]">
-        <ViewportCanvas camera={{ position: [0, 0, 14], fov: 40 }} dpr={[1, 1.35]} shadows={false}>
+        <ViewportCanvas camera={{ position: [0, 0, 14], fov: 40 }} dpr={[1, 1.35]} shadows={false} alwaysActive>
           <MapRouteTruck3D routeRef={routeRef} onStatusChange={handleStatusChange} />
         </ViewportCanvas>
       </div>

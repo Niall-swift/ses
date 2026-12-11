@@ -208,6 +208,7 @@ export function SeSHeroTruck3D({
   lightsOn = true,
   doorsOpen = false,
   doorsOpenRef = null,
+  steerRef = null,
   position = [0, 0, 0],
   scale = 1,
 }) {
@@ -215,7 +216,11 @@ export function SeSHeroTruck3D({
   const bodyBounceRef = useRef();
   const leftDoorRef = useRef();
   const rightDoorRef = useRef();
+  const rampRef = useRef();
+  const rearPalletRef = useRef();
+  const domeLightRef = useRef();
   const wheelRefs = useRef([]);
+  const steerHubRefs = useRef([]);
 
   const boxTexture = useSeSBoxTexture();
 
@@ -282,29 +287,71 @@ export function SeSHeroTruck3D({
         delta
       );
     }
+
+    // Smoothly unfold rear loading ramp, shift rear pallet & fade in interior dome light
+    if (rampRef.current) {
+      const targetRampZ = isOpen ? -3.35 : -2.2;
+      const targetRampRot = isOpen ? 0.34 : 0;
+      rampRef.current.position.x = THREE.MathUtils.damp(rampRef.current.position.x, targetRampZ, 6.5, delta);
+      rampRef.current.rotation.z = THREE.MathUtils.damp(rampRef.current.rotation.z, targetRampRot, 6.5, delta);
+      rampRef.current.visible = rampRef.current.position.x < -2.32;
+    }
+    if (rearPalletRef.current) {
+      const targetPalletX = isOpen ? -2.42 : -2.05;
+      rearPalletRef.current.position.x = THREE.MathUtils.damp(rearPalletRef.current.position.x, targetPalletX, 5.5, delta);
+    }
+    if (domeLightRef.current) {
+      domeLightRef.current.intensity = THREE.MathUtils.damp(
+        domeLightRef.current.intensity,
+        isOpen ? 3.8 : 0,
+        8.0,
+        delta
+      );
+    }
+
+    // Articulate bitruck dual front steer axles smoothly
+    const targetSteer = steerRef ? steerRef.current : Math.sin(t * 0.6) * 0.08;
+    steerHubRefs.current.forEach((hub, idx) => {
+      if (!hub) return;
+      const factor = idx < 2 ? 1 : 0.65; // second steer axle turns proportionally less (real 8x2 Ackermann)
+      hub.rotation.y = THREE.MathUtils.damp(hub.rotation.y, targetSteer * factor, 6.5, delta);
+    });
   });
 
   return (
     <group ref={truckGroupRef} position={position} scale={scale}>
-      {/* Axles & Sculpted Wheels */}
-      {axles.map((axle, aIdx) => (
-        <group key={aIdx}>
-          <mesh position={[axle.x, 0.46, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.075, 0.075, 1.92, 12]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.75} roughness={0.38} />
-          </mesh>
-          <WheelAssembly
-            ref={(el) => (wheelRefs.current[aIdx * 2] = el)}
-            position={[axle.x, 0.46, 1.04]}
-            dual={axle.dual}
-          />
-          <WheelAssembly
-            ref={(el) => (wheelRefs.current[aIdx * 2 + 1] = el)}
-            position={[axle.x, 0.46, -1.04]}
-            dual={axle.dual}
-          />
-        </group>
-      ))}
+      {/* Axles & Sculpted Wheels (with articulated 8x2 dual steer hubs on front 2 axles) */}
+      {axles.map((axle, aIdx) => {
+        const isSteer = aIdx < 2;
+        return (
+          <group key={aIdx}>
+            <mesh position={[axle.x, 0.46, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[0.075, 0.075, 1.92, 12]} />
+              <meshStandardMaterial color="#1e293b" metalness={0.75} roughness={0.38} />
+            </mesh>
+            <group
+              position={[axle.x, 0.46, 1.04]}
+              ref={isSteer ? (el) => (steerHubRefs.current[aIdx * 2] = el) : undefined}
+            >
+              <WheelAssembly
+                ref={(el) => (wheelRefs.current[aIdx * 2] = el)}
+                position={[0, 0, 0]}
+                dual={axle.dual}
+              />
+            </group>
+            <group
+              position={[axle.x, 0.46, -1.04]}
+              ref={isSteer ? (el) => (steerHubRefs.current[aIdx * 2 + 1] = el) : undefined}
+            >
+              <WheelAssembly
+                ref={(el) => (wheelRefs.current[aIdx * 2 + 1] = el)}
+                position={[0, 0, 0]}
+                dual={axle.dual}
+              />
+            </group>
+          </group>
+        );
+      })}
 
       {/* Suspended Chassis, Cab & Cargo Body */}
       <group ref={bodyBounceRef}>
@@ -462,10 +509,54 @@ export function SeSHeroTruck3D({
             </RoundedBox>
           ))}
 
-          {/* Recessed Curved Windshield Frame & Tinted Glass */}
-          <RoundedBox position={[0.73, 2.18, 0]} rotation={[0, 0, -0.16]} args={[0.24, 0.98, 2.02]} radius={0.05} smoothness={3}>
-            <meshStandardMaterial color="#0b1526" roughness={0.06} metalness={0.88} />
+          {/* Visible Sculpted Cab Interior (Seats, Dashboard, Telemetry & Steering Wheel) */}
+          <group position={[-0.08, 1.92, 0]}>
+            {/* Dashboard Console */}
+            <RoundedBox position={[0.56, -0.04, 0]} args={[0.38, 0.28, 1.88]} radius={0.04} smoothness={2}>
+              <meshStandardMaterial color="#1e293b" roughness={0.7} />
+            </RoundedBox>
+            {/* Illuminated Instrument Cluster */}
+            <mesh position={[0.45, 0.12, 0.48]} rotation={[0, Math.PI / 2, 0]}>
+              <planeGeometry args={[0.34, 0.1]} />
+              <meshBasicMaterial color="#38bdf8" />
+            </mesh>
+            {/* Driver & Passenger Seats */}
+            {[0.48, -0.48].map((sz, si) => (
+              <group key={si} position={[-0.12, -0.02, sz]}>
+                <RoundedBox position={[0, -0.1, 0]} args={[0.38, 0.14, 0.44]} radius={0.03} smoothness={2}>
+                  <meshStandardMaterial color="#1e293b" roughness={0.8} />
+                </RoundedBox>
+                <RoundedBox position={[-0.14, 0.24, 0]} rotation={[0, 0, 0.12]} args={[0.14, 0.54, 0.42]} radius={0.03} smoothness={2}>
+                  <meshStandardMaterial color="#334155" roughness={0.8} />
+                </RoundedBox>
+              </group>
+            ))}
+            {/* Steering Wheel */}
+            <mesh position={[0.32, 0.16, 0.48]} rotation={[0, Math.PI / 2, -0.45]}>
+              <torusGeometry args={[0.16, 0.022, 8, 20]} />
+              <meshStandardMaterial color="#0f172a" roughness={0.4} />
+            </mesh>
+          </group>
+
+          {/* Semi-Transparent Tinted Curved Windshield Glass */}
+          <RoundedBox position={[0.74, 2.2, 0]} rotation={[0, 0, -0.16]} args={[0.08, 0.96, 2.0]} radius={0.03} smoothness={3}>
+            <meshStandardMaterial
+              color="#0b2242"
+              roughness={0.06}
+              metalness={0.85}
+              transparent
+              opacity={0.46}
+            />
           </RoundedBox>
+          {/* Rear Cab Air Intake Snorkel & Vertical Exhaust */}
+          <mesh position={[-1.08, 2.35, -0.92]}>
+            <cylinderGeometry args={[0.065, 0.065, 1.55, 14]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.2} />
+          </mesh>
+          <mesh position={[-1.08, 2.2, 0.92]}>
+            <boxGeometry args={[0.16, 1.25, 0.16]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.55} />
+          </mesh>
           {/* Twin Windshield Wipers */}
           {[-0.45, 0.42].map((wz, wi) => (
             <mesh key={wi} position={[0.85, 1.88, wz]} rotation={[0.45, 0, -0.16]}>
@@ -574,7 +665,7 @@ export function SeSHeroTruck3D({
           {[-1.12, 1.12].map((zPos, i) => (
             <group key={i}>
               <RoundedBox position={[0.12, 2.25, zPos]} args={[1.04, 0.68, 0.04]} radius={0.03} smoothness={2}>
-                <meshStandardMaterial color="#0b1526" roughness={0.08} metalness={0.88} />
+                <meshStandardMaterial color="#0b2242" roughness={0.08} metalness={0.85} transparent opacity={0.48} />
               </RoundedBox>
               <RoundedBox position={[-0.36, 1.62, zPos + (zPos > 0 ? 0.02 : -0.02)]} args={[0.14, 0.08, 0.04]} radius={0.015} smoothness={2}>
                 <meshStandardMaterial color="#1e293b" roughness={0.45} />
@@ -668,8 +759,9 @@ export function SeSHeroTruck3D({
 
           {/* Interior Warm Dome Light + Detailed Slatted Pallets inside the Baú */}
           <pointLight
+            ref={domeLightRef}
             position={[0.6, 0.95, 0]}
-            intensity={doorsOpen ? 3.2 : 0}
+            intensity={0}
             distance={6}
             color="#fde68a"
           />
@@ -679,7 +771,24 @@ export function SeSHeroTruck3D({
           <PalletCargo position={[0.45, -1.18, 0.52]} />
           <PalletCargo position={[-0.85, -1.18, -0.52]} />
           <PalletCargo position={[-0.85, -1.18, 0.52]} />
-          <PalletCargo position={[-2.05, -1.18, 0]} />
+          <group ref={rearPalletRef} position={[-2.05, -1.18, 0]}>
+            <PalletCargo position={[0, 0, 0]} />
+          </group>
+
+          {/* Animated Brushed-Aluminum Rear Loading Ramp */}
+          <group ref={rampRef} position={[-2.2, -1.28, 0]} visible={false}>
+            <RoundedBox args={[1.3, 0.06, 1.88]} radius={0.015} smoothness={2}>
+              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
+            </RoundedBox>
+            <mesh position={[0, 0.035, 0.88]}>
+              <boxGeometry args={[1.24, 0.02, 0.06]} />
+              <meshStandardMaterial color="#d99b26" />
+            </mesh>
+            <mesh position={[0, 0.035, -0.88]}>
+              <boxGeometry args={[1.24, 0.02, 0.06]} />
+              <meshStandardMaterial color="#d99b26" />
+            </mesh>
+          </group>
 
           {/* Articulated Double Rear Doors with Twin Stainless Locking Bars */}
           <group ref={rightDoorRef} position={[-2.76, 0, 1.14]}>
@@ -720,35 +829,60 @@ export function MiniSeSTruck({
   scale = 1,
   cabColor = '#f8fafc',
   withLogo = true,
+  wheelSpeed = 3.6,
 }) {
   const boxTex = useSeSBoxTexture();
+  const wheelRefs = useRef([]);
+
+  useFrame((_, rawDelta) => {
+    if (!wheelSpeed) return;
+    const delta = Math.min(rawDelta, 0.05);
+    wheelRefs.current.forEach((w) => {
+      if (w) w.rotation.z -= delta * wheelSpeed;
+    });
+  });
+
   return (
     <group position={position} rotation={rotation} scale={scale}>
-      {/* Wheels with Silver Rims */}
+      {/* Wheels with Alloy Rims & Lug Detail */}
       {[
-        [0.66, 0.14, 0.28],
-        [0.66, 0.14, -0.28],
-        [-0.52, 0.14, 0.28],
-        [-0.52, 0.14, -0.28],
-        [-0.84, 0.14, 0.28],
-        [-0.84, 0.14, -0.28],
+        [0.66, 0.145, 0.29],
+        [0.66, 0.145, -0.29],
+        [-0.5, 0.145, 0.29],
+        [-0.5, 0.145, -0.29],
+        [-0.84, 0.145, 0.29],
+        [-0.84, 0.145, -0.29],
       ].map(([wx, wy, wz], idx) => (
-        <group key={idx} position={[wx, wy, wz]}>
+        <group key={idx} ref={(el) => (wheelRefs.current[idx] = el)} position={[wx, wy, wz]}>
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.145, 0.145, 0.1, 18]} />
+            <cylinderGeometry args={[0.145, 0.145, 0.105, 18]} />
             <meshStandardMaterial color="#111827" roughness={0.85} />
           </mesh>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.085, 0.085, 0.11, 14]} />
-            <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
+            <cylinderGeometry args={[0.088, 0.088, 0.112, 14]} />
+            <meshStandardMaterial color="#dce4ee" metalness={0.88} roughness={0.22} />
+          </mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.036, 0.036, 0.12, 10]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.75} roughness={0.35} />
           </mesh>
         </group>
       ))}
-      {/* Chassis & Fuel Tank */}
+      {/* Chassis, Underride Guard & Fuel Tank */}
       <mesh position={[0, 0.22, 0]} castShadow>
-        <boxGeometry args={[2.02, 0.1, 0.5]} />
+        <boxGeometry args={[2.04, 0.1, 0.5]} />
         <meshStandardMaterial color="#1e293b" metalness={0.65} roughness={0.4} />
       </mesh>
+      <mesh position={[-1.04, 0.17, 0]}>
+        <boxGeometry args={[0.06, 0.06, 0.62]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.5} />
+      </mesh>
+      {[-0.24, 0.24].map((tz, ti) => (
+        <mesh key={`tl-${ti}`} position={[-1.12, 0.25, tz]}>
+          <boxGeometry args={[0.03, 0.055, 0.11]} />
+          <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.5} />
+        </mesh>
+      ))}
       <mesh position={[0.25, 0.2, 0.28]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[0.08, 0.08, 0.34, 14]} />
         <meshStandardMaterial color="#dce4ee" metalness={0.88} roughness={0.22} />
@@ -757,22 +891,39 @@ export function MiniSeSTruck({
       <RoundedBox position={[0.72, 0.54, 0]} args={[0.58, 0.64, 0.62]} radius={0.06} smoothness={3} castShadow>
         <meshStandardMaterial color={cabColor} roughness={0.24} />
       </RoundedBox>
-      {/* Roof Wind Deflector */}
+      {/* Roof Wind Deflector & Sun Visor */}
       <RoundedBox position={[0.62, 0.92, 0]} rotation={[0, 0, 0.28]} args={[0.38, 0.14, 0.56]} radius={0.03} smoothness={2}>
         <meshStandardMaterial color="#f1f5f9" roughness={0.25} />
       </RoundedBox>
-      {/* Recessed Windshield & Grille */}
-      <RoundedBox position={[0.99, 0.63, 0]} args={[0.05, 0.27, 0.54]} radius={0.015} smoothness={2}>
-        <meshStandardMaterial color="#0b1526" roughness={0.08} metalness={0.85} />
+      <RoundedBox position={[0.98, 0.81, 0]} rotation={[0, 0, -0.14]} args={[0.09, 0.04, 0.58]} radius={0.01} smoothness={2}>
+        <meshStandardMaterial color="#0f172a" />
       </RoundedBox>
+      {/* Recessed Windshield, Side Windows & Dual Mirrors */}
+      <RoundedBox position={[0.99, 0.63, 0]} args={[0.05, 0.27, 0.54]} radius={0.015} smoothness={2}>
+        <meshStandardMaterial color="#0b1d36" roughness={0.08} metalness={0.85} />
+      </RoundedBox>
+      {[-0.315, 0.315].map((sz, si) => (
+        <group key={`cab-side-${si}`}>
+          <RoundedBox position={[0.76, 0.63, sz]} args={[0.28, 0.21, 0.025]} radius={0.01} smoothness={2}>
+            <meshStandardMaterial color="#0b1d36" roughness={0.08} metalness={0.85} />
+          </RoundedBox>
+          <RoundedBox position={[0.93, 0.64, sz + (sz > 0 ? 0.055 : -0.055)]} args={[0.05, 0.14, 0.035]} radius={0.01} smoothness={2}>
+            <meshStandardMaterial color="#0f172a" roughness={0.4} />
+          </RoundedBox>
+        </group>
+      ))}
       <mesh position={[1.01, 0.4, 0]}>
         <boxGeometry args={[0.03, 0.18, 0.4]} />
         <meshStandardMaterial color="#1e293b" />
       </mesh>
+      {/* Front Bumper */}
+      <RoundedBox position={[1.01, 0.25, 0]} args={[0.08, 0.1, 0.64]} radius={0.02} smoothness={2}>
+        <meshStandardMaterial color="#e2e8f0" roughness={0.3} />
+      </RoundedBox>
       {/* Headlights */}
       {[-0.2, 0.2].map((z, i) => (
-        <mesh key={i} position={[1.01, 0.34, z]}>
-          <boxGeometry args={[0.04, 0.075, 0.11]} />
+        <mesh key={i} position={[1.02, 0.31, z]}>
+          <boxGeometry args={[0.04, 0.065, 0.11]} />
           <meshStandardMaterial color="#fef08a" emissive="#fbbf24" emissiveIntensity={1.6} />
         </mesh>
       ))}
@@ -799,42 +950,80 @@ export function MiniSeSTruck({
 /**
  * Compact SeS Urban Delivery Van (inspired by the Page 5 Base RJ utility van)
  */
-export function MiniDeliveryVan({ position = [0, 0, 0], rotation = [0, 0, 0], scale = 1 }) {
+export function MiniDeliveryVan({ position = [0, 0, 0], rotation = [0, 0, 0], scale = 1, wheelSpeed = 4.2 }) {
   const boxTex = useSeSBoxTexture();
+  const wheelRefs = useRef([]);
+
+  useFrame((_, rawDelta) => {
+    if (!wheelSpeed) return;
+    const delta = Math.min(rawDelta, 0.05);
+    wheelRefs.current.forEach((w) => {
+      if (w) w.rotation.z -= delta * wheelSpeed;
+    });
+  });
+
   return (
     <group position={position} rotation={rotation} scale={scale}>
       {[
-        [0.44, 0.11, 0.24],
-        [0.44, 0.11, -0.24],
-        [-0.44, 0.11, 0.24],
-        [-0.44, 0.11, -0.24],
+        [0.44, 0.115, 0.24],
+        [0.44, 0.115, -0.24],
+        [-0.42, 0.115, 0.24],
+        [-0.42, 0.115, -0.24],
       ].map(([wx, wy, wz], idx) => (
-        <group key={idx} position={[wx, wy, wz]}>
+        <group key={idx} ref={(el) => (wheelRefs.current[idx] = el)} position={[wx, wy, wz]}>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.11, 0.11, 0.08, 16]} />
+            <cylinderGeometry args={[0.115, 0.115, 0.085, 16]} />
             <meshStandardMaterial color="#111827" roughness={0.85} />
           </mesh>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.06, 0.06, 0.085, 12]} />
-            <meshStandardMaterial color="#cbd5e1" metalness={0.8} />
+            <cylinderGeometry args={[0.065, 0.065, 0.09, 12]} />
+            <meshStandardMaterial color="#dce4ee" metalness={0.85} roughness={0.22} />
           </mesh>
         </group>
       ))}
-      <RoundedBox position={[-0.12, 0.42, 0]} args={[1.15, 0.52, 0.5]} radius={0.06} smoothness={3} castShadow>
+      <mesh position={[0.02, 0.16, 0]}>
+        <boxGeometry args={[1.28, 0.07, 0.44]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.55} />
+      </mesh>
+      <RoundedBox position={[-0.14, 0.44, 0]} args={[1.12, 0.54, 0.5]} radius={0.055} smoothness={3} castShadow>
         <meshStandardMaterial color="#ffffff" roughness={0.25} />
       </RoundedBox>
-      <RoundedBox position={[0.48, 0.34, 0]} rotation={[0, 0, -0.22]} args={[0.38, 0.36, 0.48]} radius={0.06} smoothness={3} castShadow>
-        <meshStandardMaterial color="#f8fafc" roughness={0.25} />
+      {/* Aerodynamic Van Nose & Hood */}
+      <RoundedBox position={[0.46, 0.35, 0]} rotation={[0, 0, -0.18]} args={[0.4, 0.36, 0.48]} radius={0.06} smoothness={3} castShadow>
+        <meshStandardMaterial color="#f8fafc" roughness={0.24} />
       </RoundedBox>
-      <mesh position={[0.44, 0.48, 0]} rotation={[0, 0, -0.35]}>
-        <boxGeometry args={[0.05, 0.22, 0.44]} />
-        <meshStandardMaterial color="#0b1526" roughness={0.08} metalness={0.85} />
+      {/* Front Grille, Bumper, Headlights & Side Windows */}
+      <mesh position={[0.66, 0.26, 0]}>
+        <boxGeometry args={[0.04, 0.1, 0.34]} />
+        <meshStandardMaterial color="#1e293b" />
       </mesh>
-      <mesh position={[-0.22, 0.44, 0.253]}>
+      {[-0.17, 0.17].map((hz, hi) => (
+        <mesh key={`vh-${hi}`} position={[0.66, 0.3, hz]}>
+          <boxGeometry args={[0.04, 0.06, 0.09]} />
+          <meshStandardMaterial color="#fef08a" emissive="#fbbf24" emissiveIntensity={1.6} />
+        </mesh>
+      ))}
+      {[-0.18, 0.18].map((tz, ti) => (
+        <mesh key={`vt-${ti}`} position={[-0.7, 0.32, tz]}>
+          <boxGeometry args={[0.03, 0.1, 0.08]} />
+          <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.4} />
+        </mesh>
+      ))}
+      <mesh position={[0.43, 0.5, 0]} rotation={[0, 0, -0.34]}>
+        <boxGeometry args={[0.05, 0.23, 0.44]} />
+        <meshStandardMaterial color="#0b1d36" roughness={0.08} metalness={0.85} />
+      </mesh>
+      {[-0.248, 0.248].map((wz, wi) => (
+        <mesh key={`vw-${wi}`} position={[0.38, 0.47, wz]}>
+          <boxGeometry args={[0.2, 0.17, 0.02]} />
+          <meshStandardMaterial color="#0b1d36" roughness={0.08} metalness={0.85} />
+        </mesh>
+      ))}
+      <mesh position={[-0.22, 0.44, 0.254]}>
         <planeGeometry args={[0.8, 0.42]} />
         <meshStandardMaterial map={boxTex} roughness={0.3} />
       </mesh>
-      <mesh position={[-0.22, 0.44, -0.253]} rotation={[0, Math.PI, 0]}>
+      <mesh position={[-0.22, 0.44, -0.254]} rotation={[0, Math.PI, 0]}>
         <planeGeometry args={[0.8, 0.42]} />
         <meshStandardMaterial map={boxTex} roughness={0.3} />
       </mesh>

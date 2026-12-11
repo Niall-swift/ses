@@ -130,12 +130,53 @@ function LightStudioFloorAccents({ speed, scrollProgress }) {
   );
 }
 
+function AerodynamicStreams({ speed }) {
+  const streamsRef = useRef([]);
+  const configs = useMemo(
+    () => [
+      { y: 2.9, z: 1.35, len: 2.2, col: '#5aa5e6', offset: 0 },
+      { y: 3.65, z: -1.25, len: 2.8, col: '#d99b26', offset: 2.5 },
+      { y: 1.25, z: 1.55, len: 1.9, col: '#1e6bb8', offset: 4.8 },
+      { y: 3.35, z: 0.4, len: 2.4, col: '#5aa5e6', offset: 7.2 },
+    ],
+    []
+  );
+
+  useFrame((_, rawDelta) => {
+    const delta = Math.min(rawDelta, 0.05);
+    streamsRef.current.forEach((mesh, idx) => {
+      if (!mesh) return;
+      mesh.visible = speed > 0.05;
+      if (speed > 0.05) {
+        mesh.position.x -= delta * speed * 6.2;
+        if (mesh.position.x < -7) mesh.position.x = 7.5;
+      }
+    });
+  });
+
+  return (
+    <group>
+      {configs.map((cfg, idx) => (
+        <mesh
+          key={idx}
+          ref={(el) => (streamsRef.current[idx] = el)}
+          position={[4 - cfg.offset, cfg.y, cfg.z]}
+        >
+          <boxGeometry args={[cfg.len, 0.018, 0.018]} />
+          <meshBasicMaterial color={cfg.col} transparent opacity={0.32} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function ScrollReactiveTruck({ speed, lightsOn, doorsOpen, manualDoorsOverride, scrollProgress }) {
   const wrapperRef = useRef();
   const smoothPRef = useRef(0);
   const doorsOpenRef = useRef(doorsOpen);
+  const steerRef = useRef(0);
 
-  useFrame((_, rawDelta) => {
+  useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     const targetP = scrollProgress ? scrollProgress.get() : 0;
     smoothPRef.current = THREE.MathUtils.damp(smoothPRef.current, targetP, 6.5, delta);
@@ -149,6 +190,7 @@ function ScrollReactiveTruck({ speed, lightsOn, doorsOpen, manualDoorsOverride, 
       wrapperRef.current.rotation.y = THREE.MathUtils.damp(wrapperRef.current.rotation.y, targetRotY, 7, delta);
     }
 
+    steerRef.current = Math.sin(state.clock.elapsedTime * 0.8) * 0.07 - p * 0.18;
     doorsOpenRef.current = manualDoorsOverride ? doorsOpen : p > 0.25 && p < 0.65;
   });
 
@@ -158,8 +200,10 @@ function ScrollReactiveTruck({ speed, lightsOn, doorsOpen, manualDoorsOverride, 
         speed={speed}
         lightsOn={lightsOn}
         doorsOpenRef={doorsOpenRef}
+        steerRef={steerRef}
         scale={0.96}
       />
+      <AerodynamicStreams speed={speed} />
     </group>
   );
 }

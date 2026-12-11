@@ -59,6 +59,7 @@ function FlowCameraController({ activeIndex, totalSteps, controlsRef, isUserDrag
  */
 function OperationsScene({ mode, activeStepIndex, scrollProgress }) {
   const moverRef = useRef();
+  const flowBeadsRef = useRef([]);
   const forkliftRef = useRef();
   const radarRingRef = useRef();
   const radarGlobeRef = useRef();
@@ -77,17 +78,23 @@ function OperationsScene({ mode, activeStepIndex, scrollProgress }) {
   useFrame((state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
-    const targetP = scrollProgress ? scrollProgress.get() : 0.3;
+    const targetP = THREE.MathUtils.clamp(scrollProgress ? scrollProgress.get() : 0.3, 0, 1);
     smoothPRef.current = THREE.MathUtils.damp(smoothPRef.current, targetP, 6.0, delta);
     const p = smoothPRef.current;
 
+    const minX = stationPositions[0];
+    const maxX = stationPositions[stationPositions.length - 1];
+    const span = maxX - minX;
+
     if (moverRef.current) {
-      const minX = stationPositions[0];
-      const maxX = stationPositions[stationPositions.length - 1];
-      const span = maxX - minX;
-      const u = (t * 0.1 + p * 0.75) % 1;
+      const u = (((t * 0.1 + p * 0.75) % 1) + 1) % 1;
       moverRef.current.position.x = minX + u * span;
     }
+    flowBeadsRef.current.forEach((bead, bi) => {
+      if (!bead) return;
+      const bu = (((t * 0.28 + bi * 0.33) % 1) + 1) % 1;
+      bead.position.x = minX + bu * span;
+    });
     if (forkliftRef.current) {
       forkliftRef.current.position.z = 0.68 + Math.sin(t * 2.1 + p * 4) * 0.25;
     }
@@ -186,8 +193,8 @@ function OperationsScene({ mode, activeStepIndex, scrollProgress }) {
                   <boxGeometry args={[1.56, 0.11, 0.86]} />
                   <meshStandardMaterial color="#1e6bb8" />
                 </mesh>
-                <MiniSeSTruck position={[-0.3, 0.06, 0.54]} rotation={[0, Math.PI / 2, 0]} scale={0.44} />
-                <MiniDeliveryVan position={[0.38, 0.06, 0.52]} rotation={[0, Math.PI / 2, 0]} scale={0.52} />
+                <MiniSeSTruck position={[-0.3, 0.06, 0.54]} rotation={[0, Math.PI / 2, 0]} scale={0.44} wheelSpeed={0} />
+                <MiniDeliveryVan position={[0.38, 0.06, 0.52]} rotation={[0, Math.PI / 2, 0]} scale={0.52} wheelSpeed={0} />
               </group>
             )}
 
@@ -274,10 +281,20 @@ function OperationsScene({ mode, activeStepIndex, scrollProgress }) {
         );
       })}
 
-      {/* Live Animated SeS Flow Truck Gliding Along Track */}
+      {/* Live Animated SeS Flow Truck & Flowing Energy Beads Along Track */}
       <group ref={moverRef} position={[startX, 0.045, 0.92]}>
         <MiniSeSTruck scale={0.58} />
       </group>
+      {[0, 1, 2].map((bi) => (
+        <mesh
+          key={`fb-${bi}`}
+          ref={(el) => (flowBeadsRef.current[bi] = el)}
+          position={[startX, 0.07, 0.92]}
+        >
+          <sphereGeometry args={[0.07, 10, 10]} />
+          <meshStandardMaterial color="#f0b840" emissive="#d99b26" emissiveIntensity={1.9} />
+        </mesh>
+      ))}
 
       <SoftShadowPlane position={[0, 0, 0]} scale={[12.5, 4.2]} opacity={0.24} />
     </group>

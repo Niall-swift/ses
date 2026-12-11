@@ -17,7 +17,7 @@ export default function App() {
   const scaleX = useSpring(scrollYProgress, { stiffness: 180, damping: 28, restDelta: 0.001 });
 
   return (
-    <div className="relative min-h-screen bg-white bg-grid-light text-ses-navy">
+    <div className="relative min-h-screen overflow-x-clip bg-white bg-grid-light text-ses-navy">
       {/* Global Scroll Telemetry Progress Bar */}
       <motion.div
         style={{ scaleX }}
